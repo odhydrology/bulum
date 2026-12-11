@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- plots.pyblo: new keyword parameters
+  - `bar_width` (default 12): width of each water year bar in pixels, so bars are a consistent width whatever the number of years. `width` still sets the total chart width and overrides it.
+  - `site_label_chars`: fixes the width of the site label zone, in characters, so separate charts given the same value line up. Labels are then right-justified in a monospace font.
+  - `grid_width` (default 1): width of the year gridlines.
+  - `legend_position` (default 'right'): 'right', 'left', 'top', 'bottom', or None to hide the legend.
+
+### Changed
+- plots.pyblo: parameters after `wy_month` are now keyword-only, and are reordered into groups (time span, order and labels, colours, sizing, styling). Calls that passed them by position must use keywords.
+- plots.pyblo: bars for adjacent water years now touch, with no 1 px gap between them.
+
 ### Fixed
+- plots.pyblo: the default chart width no longer includes an extra, empty year, which made bars slightly wider than intended.
 - plots.pyblo: the chart now renders when the VegaFusion data transformer is enabled. Before, the subtitle raised "Expression parsing error: Integers may not have leading zeros" unless `subtitle=False`.
 
 ## 0.3.6
