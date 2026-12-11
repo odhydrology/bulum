@@ -97,9 +97,16 @@ def wy_event_heatmap(df: pd.DataFrame | pd.Series, criteria=1, y_title="Series",
 
     return chart_wy_event
 
-def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_order=None, series_order=None, colours=None, start_date=None, end_date=None, series_label="Series", site_label=None, label_freq=10, subtitle=True, width=None, height=35, stroke_width=0.5, stroke_colour='black',font_size=12, grid_colour='lightgrey'):
+def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, *,
+          start_date=None, end_date=None,
+          site_order=None, series_order=None, site_label=None, series_label="Series", label_freq=10, subtitle=True,
+          colours=None,
+          width=None, bar_width=12, height=35, site_label_chars=None,
+          stroke_width=0.5, stroke_colour='black', font_size=12, grid_colour='lightgrey', grid_width=1):
     """Returns a chart depicting available data by Water Year. Data is arranged
-    by site with colour assigned by series. 
+    by site with colour assigned by series.
+
+    Parameters after wy_month are keyword-only.
 
     Parameters
     ----------
@@ -111,28 +118,38 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_o
         List of strings by which corresponding data in dflist is grouped by colour.
     wy_month (int, optional)
         Water year start month. Defaults to 1.
-    site_order (list, optional)
-        Optional order to arrange Sites by. Defaults to order in sites.
-    series_order (list, optional)
-        Optional order to arrange Series by. Defaults to order in series.
-    colours (list, optional)
-        Optional list of colours (arranged by series_order) to apply to Series. Defaults to selection from "muted rainbow" colour scheme.
     start_date (DateTime, optional)
         Optional minimum date (%d/%m/%Y) to display. Defaults to None.
     end_date (DateTime, optional)
         Optional maximum date (%d/%m/%Y) to display. Defaults to None.
-    series_label (str, optional)
-        Optional Series label for legend. Defaults to "Series".
+    site_order (list, optional)
+        Optional order to arrange Sites by. Defaults to order in sites.
+    series_order (list, optional)
+        Optional order to arrange Series by. Defaults to order in series.
     site_label (str, optional)
         Optional Site y-axis title. Defaults to None.
+    series_label (str, optional)
+        Optional Series label for legend. Defaults to "Series".
     label_freq (int, optional)
         Optional frequency to display year label. Defaults to 10 (years).
     subtitle (bool, optional)
         Whether to show subtitle. Defaults to True.
+    colours (list, optional)
+        Optional list of colours (arranged by series_order) to apply to Series. Defaults to selection from "muted rainbow" colour scheme.
     width (int, optional)
-        Optional chart width parameter. Defaults to function of total years.
+        Optional total chart width. Overrides bar_width when given. Defaults to None.
+    bar_width (int, optional)
+        Optional width of each water year bar in pixels, so that bars are a
+        consistent width regardless of the number of years. Ignored if width
+        is given. Defaults to 12.
     height (int, optional)
         Optional chart height parameter. Represents height per facet/site. Defaults to 35.
+    site_label_chars (int, optional)
+        Optional fixed width, in characters, of the site label zone. Site
+        labels are shown right-justified in a monospace font, padded to this
+        many characters, so separate charts given the same value have chart
+        areas that line up. Labels longer than this widen the zone. Defaults to None
+        (zone fits the longest label, in the default font).
     stroke_width (float, optional)
         Optional width of bar outline. Defaults to 0.5.
     stroke_colour (str, optional)
@@ -141,6 +158,8 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_o
         Optional font size to apply to all text. Defaults to 12.
     grid_colour (str, optional)
         Optional colour of gridlines. Defaults to 'lightgrey'.
+    grid_width (float, optional)
+        Optional width of gridlines. Defaults to 1.
 
     Returns
     -------
@@ -288,10 +307,22 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_o
         end_date_wy = (end_date.year - 1) if (end_date.month < wy_month) else (end_date.year)
         end_date = pd.Timestamp(end_date_wy+1,1,1)
 
-    # Default width and height expression
-    no_years = end_date.year-start_date.year+1
+    # Default width: the x domain spans whole water years from start_date up to
+    # (not including) end_date, so each bar is width/no_years pixels wide.
+    no_years = end_date.year-start_date.year
     if width == None:
-        width = no_years*12       
+        width = no_years*bar_width
+
+    # Site label header. With site_label_chars, pad labels to a fixed number of
+    # characters in a monospace font so the label zone has a fixed width.
+    # Padding goes before the label so labels are right-justified against the
+    # chart. Pad with non-breaking spaces and start with a zero-width space:
+    # Vega trims leading whitespace (including non-breaking spaces) from
+    # labels, but not the zero-width space, so the padding survives.
+    header_kwargs = dict(labelAngle=0, labelAlign='left', labelOrient='left')
+    if site_label_chars is not None:
+        header_kwargs['labelFont'] = 'monospace'
+        header_kwargs['labelExpr'] = "'​' + pad(datum.label, " + str(int(site_label_chars)) + ", ' ', 'left')"
 
     # Show subtitle if parameter is True. Pass the text as a plain string:
     # VegaFusion parses a one-element list of title text as an expression.
@@ -307,6 +338,7 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_o
             from_=alt.LookupData(lookup_colour, key='key', fields=['c'])
         ).mark_bar(
             width=alt.RelativeBandSize(1),
+            binSpacing=0,
             clip=True
         ).encode(
             x=alt.X(
@@ -320,6 +352,7 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_o
                     title=None,
                     grid=True,
                     gridColor=grid_colour,
+                    gridWidth=grid_width,
                     labelPadding=5,
                     labelExpr=label_expr),
                 scale=alt.Scale(domain=[start_date,end_date])),
@@ -353,10 +386,7 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, site_o
                 sort=site_order,
                 spacing=0,
                 title=site_label,
-                header=alt.Header(
-                    labelAngle=0,
-                    labelAlign='left',
-                    labelOrient='left'))
+                header=alt.Header(**header_kwargs))
         ).properties(
             height=height,
             width=width,
