@@ -102,7 +102,8 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, *,
           site_order=None, series_order=None, site_label=None, series_label="Series", label_freq=10, subtitle=True,
           colours=None,
           width=None, bar_width=12, height=35, site_label_chars=None,
-          stroke_width=0.5, stroke_colour='black', font_size=12, grid_colour='lightgrey', grid_width=1):
+          stroke_width=0.5, stroke_colour='black', font_size=12, grid_colour='lightgrey', grid_width=1,
+          legend_position='right'):
     """Returns a chart depicting available data by Water Year. Data is arranged
     by site with colour assigned by series.
 
@@ -160,6 +161,11 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, *,
         Optional colour of gridlines. Defaults to 'lightgrey'.
     grid_width (float, optional)
         Optional width of gridlines. Defaults to 1.
+    legend_position (str, optional)
+        Optional legend position: 'right', 'left', 'top', 'bottom', or None to
+        hide the legend. Top and bottom legends are aligned to the left of the
+        chart. Corner positions are not supported: Vega-Lite misplaces them on
+        charts faceted by row. Defaults to 'right'.
 
     Returns
     -------
@@ -170,6 +176,12 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, *,
     if len({len(dflist),len(sites),len(series)}) != 1:
         raise Exception("All input lists must be of the same length")
     
+    # Check legend position. Corner positions are excluded: on row-faceted
+    # charts Vega-Lite positions them against the outer group, which has no size.
+    legend_positions = ('right', 'left', 'top', 'bottom', None)
+    if legend_position not in legend_positions:
+        raise ValueError(f"legend_position must be one of {legend_positions}, got {legend_position!r}")
+
     # Check that dflist is a list of pd.Series
     if ({type(x) for x in dflist} != {pd.Series}) or ({utils.get_date_format(x.index[0]) for x in dflist} != {r'%Y-%m-%d'}):
         raise Exception("All dflist entries must be a single column of a datetime-indexed dataframe (pd.Series)") 
@@ -367,7 +379,8 @@ def pyblo(dflist: list[pd.Series], sites: list, series: list, wy_month=1, *,
             color=alt.Color('c:N',
                 sort=series_order,
                 title=series_label,
-                scale=alt.Scale(range=colours)),
+                scale=alt.Scale(range=colours),
+                legend=None if legend_position is None else alt.Legend(orient=legend_position)),
             order=alt.Order('color_c_sort_index:Q'),
             tooltip=[
                 alt.Tooltip(
