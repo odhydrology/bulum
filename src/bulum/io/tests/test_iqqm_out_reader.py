@@ -50,6 +50,17 @@ class Tests(unittest.TestCase):
     def test_iqqm_out_reader3_python_engine(self):
         self._check_reader3("python")
 
+    def test_require_return_value(self):
+        reader = bio.IqqmOutReader("./src/bulum/io/tests/iqqm_results/O02l.IQN")
+        self.assertTrue(reader.require(node="030", output="01"))
+        self.assertEqual(len(reader.required), 1)
+        # Re-requiring an already marked node still counts as a match.
+        self.assertTrue(reader.require(node="030", output="01"))
+        self.assertEqual(len(reader.required), 1)
+        # A specification that matches nothing returns False.
+        self.assertFalse(reader.require(node="999"))
+        self.assertEqual(len(reader.required), 1)
+
     def test_num_to_name(self):
         reader = bio.IqqmOutReader("./src/bulum/io/tests/iqqm_results/O02l.IQN")
         reader.require(node="030", output="01")

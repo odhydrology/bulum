@@ -73,15 +73,16 @@ class IqqmOutReader:
         Returns
         -------
         bool
-            `True` if at least one node was marked, `False` otherwise, likely
-            indicating failure or a bad node specification.
+            `True` if the specification matched at least one available record
+            (including records that were already marked), `False` otherwise,
+            likely indicating a bad node specification.
         """
         if node is None and supertype is None and type is None and output is None:
             raise ValueError("At least one argument to require() must be non-null")
         # Coerce node and output into string formats padded with zeros.
         node = None if node is None else f"{node:0>3}"
         output = None if output is None else f"{output:0>2}"
-        pre_num_nodes = len(self.required)
+        matched = False
         # Now loop over all available records and identify the ones required by the user.
         for k, v in self.available.items():
             if (
@@ -91,7 +92,8 @@ class IqqmOutReader:
                 ((output is None) or (output == v["output"]))
             ):
                 self.required[k] = v
-        return pre_num_nodes > len(self.required)
+                matched = True
+        return matched
 
     def read(self, remove_temp_files: bool = True, read_all_availabe: bool = False, *,
              engine: Literal["iqqmgui", "python"] = "iqqmgui",
